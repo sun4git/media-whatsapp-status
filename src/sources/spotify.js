@@ -29,6 +29,13 @@ function normalize(playbackState, username) {
     return { kind: 'stopped', username, deviceName }
   }
 
+  // Spotify's own real runtime for this item (track or episode), in
+  // milliseconds - passed through as-is (converted to whole seconds);
+  // server.js decides whether to prefer it over the mediaType's static
+  // duration fallback.
+  const durationMs = playbackState.item.duration_ms
+  const durationSec = durationMs > 0 ? Math.round(durationMs / 1000) : undefined
+
   return {
     kind: 'playing',
     mediaType: type,
@@ -36,6 +43,7 @@ function normalize(playbackState, username) {
     subtitle: subtitleFor(playbackState.item),
     username,
     deviceName,
+    durationSec,
   }
 }
 

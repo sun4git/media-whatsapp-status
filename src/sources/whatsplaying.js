@@ -14,7 +14,7 @@ export function parseWhatsPlayingPayload(body) {
 
   if (kind === 'stopped') return { kind, deviceName: deviceName || '' }
 
-  const { mediaType, title, subtitle } = body
+  const { mediaType, title, subtitle, durationSec } = body
   if (!title) return null
 
   return {
@@ -23,5 +23,10 @@ export function parseWhatsPlayingPayload(body) {
     title,
     subtitle: subtitle || '',
     deviceName: deviceName || '',
+    // The app's own real MediaMetadata duration, in seconds, when the
+    // playing app reported one - undefined (not just falsy) when absent, to
+    // match parsePlexWebhook/spotify.js's normalize() so server.js can treat
+    // all three sources the same way.
+    durationSec: typeof durationSec === 'number' && durationSec > 0 ? durationSec : undefined,
   }
 }

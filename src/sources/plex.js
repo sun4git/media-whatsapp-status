@@ -31,6 +31,11 @@ export function parsePlexWebhook(rawPayloadJson) {
   const deviceName = Player?.title || ''
 
   if (event === 'media.play' || event === 'media.resume') {
+    // Metadata.duration is Plex's own real runtime for this item, in
+    // milliseconds - present for movies/episodes/tracks alike. Passed
+    // through as-is (converted to whole seconds); server.js decides whether
+    // to prefer it over the mediaType's static duration fallback.
+    const durationSec = Metadata.duration > 0 ? Math.round(Metadata.duration / 1000) : undefined
     return {
       kind: 'playing',
       mediaType: Metadata.type,
@@ -38,6 +43,7 @@ export function parsePlexWebhook(rawPayloadJson) {
       subtitle: subtitleFor(Metadata.type, Metadata),
       username,
       deviceName,
+      durationSec,
     }
   }
 

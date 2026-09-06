@@ -51,8 +51,13 @@ function handleNowPlayingEvent(result, isWatchedOpts = {}) {
   if (!isWatched(result.username, result.deviceName, isWatchedOpts)) return
   if (result.kind === 'playing') {
     const style = MEDIA_STYLE[result.mediaType] ?? MEDIA_STYLE.track
+    // Prefer the source's own real duration (Plex webhook metadata, Spotify's
+    // polled item, or the WhatsPlaying app's own reported value) over the
+    // mediaType's static estimate, when one was actually reported - see each
+    // source's own comment on durationSec for where it comes from.
+    const durationSec = result.durationSec > 0 ? result.durationSec + config.durationBufferSec : style.durationSec
     scheduleStatusUpdate(
-      { text: formatNowPlaying(result), emoji: style.emoji, durationSec: style.durationSec },
+      { text: formatNowPlaying(result), emoji: style.emoji, durationSec },
       updateOpts,
     )
   } else if (result.kind === 'stopped' && config.clearStatusOnStop) {

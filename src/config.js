@@ -38,6 +38,15 @@ export const config = {
   trackDurationSec: parseInt(process.env.TRACK_DURATION_SEC || '600', 10),
   videoEmoji: process.env.VIDEO_EMOJI || '🎬',
   videoDurationSec: parseInt(process.env.VIDEO_DURATION_SEC || '5400', 10),
+  // Added on top of a source's REAL reported duration (Plex's Metadata.duration,
+  // Spotify's item.duration_ms, or the WhatsPlaying app's own durationSec) when
+  // one is available, so the ephemeral About text outlives the actual
+  // track/video by a few seconds instead of expiring right at (or just
+  // before) playback ends. Not used at all when a source doesn't report a
+  // real duration - trackDurationSec/videoDurationSec above are the fallback
+  // in that case, and are themselves already sized as full estimates, not a
+  // base to add this buffer onto.
+  durationBufferSec: parseInt(process.env.DURATION_BUFFER_SEC || '15', 10),
 
   // Optional second source. Spotify has no push webhook, so unlike Plex this
   // needs OAuth (npm run link:spotify, see README) plus polling. Leaving
