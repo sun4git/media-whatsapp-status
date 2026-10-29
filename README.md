@@ -240,7 +240,7 @@ devices - not something you type into the app) still goes through
 1. With `npm start` running in the foreground, play a track in Plex under the
    watched account.
 2. Watch the terminal - after `DEBOUNCE_MS` (default 2.5s) you should see
-   `[queue] WhatsApp status updated: 🎵 <track> — <artist>`.
+   `[queue] WhatsApp status updated: 🎵 <track> ~ <artist>`.
 3. Check the About text on your WhatsApp profile from another device/contact
    view.
 4. Pause/stop playback - if `CLEAR_STATUS_ON_STOP=true` (the default), confirm

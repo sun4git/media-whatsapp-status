@@ -5,6 +5,6 @@
 const MAX_STATUS_LENGTH = 50
 
 export function formatNowPlaying({ title, subtitle }) {
-  const text = subtitle ? `${title} — ${subtitle}` : title
+  const text = subtitle ? `${title} ~ ${subtitle}` : title
   return text.length > MAX_STATUS_LENGTH ? `${text.slice(0, MAX_STATUS_LENGTH - 1)}…` : text
 }
