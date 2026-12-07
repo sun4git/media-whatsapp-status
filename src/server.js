@@ -3,6 +3,7 @@ import multer from 'multer'
 import { config } from './config.js'
 import { formatNowPlaying } from './statusFormatter.js'
 import { scheduleStatusUpdate } from './queue.js'
+import { startHealthChecks } from './healthcheck.js'
 import { parsePlexWebhook } from './sources/plex.js'
 import { startSpotifyPolling } from './sources/spotify.js'
 import { parseWhatsPlayingPayload } from './sources/whatsplaying.js'
@@ -101,6 +102,13 @@ app.listen(config.port, () => {
   console.log(`[server]   WhatsPlaying webhook path: ${config.whatsPlayingWebhookPath}`)
   console.log(`[server] Watching user(s): ${config.watchedUsers.join(', ') || '(none configured)'}`)
   console.log(`[server] Watching device(s): ${config.watchedDevices.join(', ') || '(none — all devices allowed)'}`)
+})
+
+startHealthChecks({
+  intervalMs: config.healthcheckIntervalMs,
+  alertWebhookUrl: config.alertWebhookUrl,
+  authDir: config.authDir,
+  idleDisconnectMs: config.idleDisconnectMs,
 })
 
 // Optional second source - only starts if Spotify credentials are configured,

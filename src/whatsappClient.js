@@ -28,18 +28,27 @@ let closingIntentionally = false
 const FALLBACK_WA_VERSION = [2, 3000, 1057620564]
 const VERSION_CACHE_MS = 6 * 60 * 60 * 1000
 let cachedVersion = null // { version, fetchedAt }
+// What the last connect actually advertised, for healthcheck.js.
+let lastVersionInfo = { version: FALLBACK_WA_VERSION, source: 'none' }
+
+export function getVersionInfo() {
+  return lastVersionInfo
+}
 
 async function resolveWaVersion({ forceRefresh = false } = {}) {
   if (!forceRefresh && cachedVersion && Date.now() - cachedVersion.fetchedAt < VERSION_CACHE_MS) {
+    lastVersionInfo = { version: cachedVersion.version, source: 'live' }
     return cachedVersion.version
   }
   const { version, isLatest, error } = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(8000) })
   if (isLatest) {
     cachedVersion = { version, fetchedAt: Date.now() }
     console.log(`[whatsapp] Using live WA Web version ${version.join('.')}`)
+    lastVersionInfo = { version, source: 'live' }
     return version
   }
   const fallback = cachedVersion?.version ?? FALLBACK_WA_VERSION
+  lastVersionInfo = { version: fallback, source: 'fallback' }
   console.warn(
     `[whatsapp] Live WA Web version lookup failed (${error?.message ?? 'unknown error'}), using ${fallback.join('.')}`,
   )
@@ -146,5 +155,13 @@ function scheduleIdleDisconnect(idleDisconnectMs) {
 export async function pushStatus({ text, emoji = '', durationSec = 0 }, { authDir, idleDisconnectMs }) {
   const client = await connect(authDir)
   await client.updateProfileStatus(text, emoji, durationSec)
+  scheduleIdleDisconnect(idleDisconnectMs)
+}
+
+// Health check (see healthcheck.js): just log in and let the usual idle
+// timer disconnect. Shares connect()'s socket/in-flight promise, so it never
+// opens a second session alongside a real status push.
+export async function checkConnection({ authDir, idleDisconnectMs }) {
+  await connect(authDir)
   scheduleIdleDisconnect(idleDisconnectMs)
 }

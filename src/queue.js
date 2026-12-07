@@ -1,4 +1,5 @@
 import { pushStatus } from './whatsappClient.js'
+import { recordResult } from './healthcheck.js'
 
 let pendingStatus = null
 let debounceTimer = null
@@ -17,8 +18,10 @@ export function scheduleStatusUpdate(statusPayload, { debounceMs, authDir, idleD
     try {
       await pushStatus(toSend, { authDir, idleDisconnectMs })
       console.log(`[queue] WhatsApp status updated: ${toSend.emoji} ${toSend.text}`.trim())
+      recordResult(true, { source: 'push' })
     } catch (err) {
       console.error('[queue] Failed to update WhatsApp status:', err)
+      recordResult(false, { source: 'push', error: err })
     }
   }, debounceMs)
 }

@@ -64,6 +64,13 @@ export const config = {
   // and backing off hard when idle, rather than a single fixed interval.
   spotifyPollIntervalMs: parseInt(process.env.SPOTIFY_POLL_INTERVAL_MS || '10000', 10),
   spotifyIdlePollIntervalMs: parseInt(process.env.SPOTIFY_IDLE_POLL_INTERVAL_MS || '60000', 10),
+
+  // Early warning for WhatsApp-side breakage (see healthcheck.js). 0 turns
+  // the periodic login check off; real pushes still report failures.
+  healthcheckIntervalMs: parseInt(process.env.HEALTHCHECK_INTERVAL_MS || String(6 * 60 * 60 * 1000), 10),
+  // Optional. Plain-text POST target for alerts, e.g. https://ntfy.sh/<topic>.
+  // Empty = alerts only go to the log.
+  alertWebhookUrl: process.env.ALERT_WEBHOOK_URL || '',
 }
 
 if (config.watchedUsers.length === 0) {

@@ -366,6 +366,16 @@ adapts its interval instead of polling at one fixed rate:
   forever for an account that could never pass the filter anyway - add it to
   `.env` and restart the service to enable polling for that account.
 
+## Health check and alerts
+
+WhatsApp occasionally changes things that break unofficial linked-device clients. On 2026-12-01, for example, it retired the client version Baileys advertised, and every login failed with 405. This service uses the same protocol as the WhatsPlaying Android app, so it doubles as an early warning for the app too.
+
+- Every `HEALTHCHECK_INTERVAL_MS` (default 6 hours; `0` turns it off) the service logs in briefly to confirm it still can. Real status updates count as checks too.
+- When logins start failing, recover, or keep failing (a reminder every 24 hours), it logs the event and, if `ALERT_WEBHOOK_URL` is set, POSTs a plain-text alert there.
+- It also warns once if the live WA Web version lookup fails and the service falls back to its bundled version. Logins still work then, but will break when WhatsApp next retires a version.
+
+The easiest way to get alerts on your phone is [ntfy](https://ntfy.sh): install the app, subscribe to a long, random topic name, and set `ALERT_WEBHOOK_URL=https://ntfy.sh/<that-topic>`. Anyone who knows the topic name can read the alerts, so make it hard to guess.
+
 ## Limitations
 
 Worth knowing before you invest time setting this up:
