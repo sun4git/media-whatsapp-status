@@ -1,4 +1,4 @@
-import makeWASocket, { useMultiFileAuthState, DisconnectReason } from 'baileys'
+import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestWaWebVersion } from 'baileys'
 import pino from 'pino'
 import qrcodeTerminal from 'qrcode-terminal'
 
@@ -17,9 +17,39 @@ let connectingPromise = null
 let idleTimer = null
 let closingIntentionally = false
 
-async function attemptConnect(authDir, attempt) {
+// WA Web client version to advertise. The pinned fork's bundled default
+// (2.3000.1043857760) was retired by WhatsApp around 2026-12-01: every
+// login/pairing then closes with 405 ("client too old") right after the
+// handshake (WhiskeySockets/Baileys#2943, #2952). So read the live revision
+// from web.whatsapp.com/sw.js via the fork's own fetchLatestWaWebVersion().
+// On failure that helper falls back to the same dead bundled value, so use
+// our own fallback instead: upstream Baileys' baileys-version.json as of
+// 2026-12-06. Bump it if the live lookup ever fails for long.
+const FALLBACK_WA_VERSION = [2, 3000, 1057620564]
+const VERSION_CACHE_MS = 6 * 60 * 60 * 1000
+let cachedVersion = null // { version, fetchedAt }
+
+async function resolveWaVersion({ forceRefresh = false } = {}) {
+  if (!forceRefresh && cachedVersion && Date.now() - cachedVersion.fetchedAt < VERSION_CACHE_MS) {
+    return cachedVersion.version
+  }
+  const { version, isLatest, error } = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(8000) })
+  if (isLatest) {
+    cachedVersion = { version, fetchedAt: Date.now() }
+    console.log(`[whatsapp] Using live WA Web version ${version.join('.')}`)
+    return version
+  }
+  const fallback = cachedVersion?.version ?? FALLBACK_WA_VERSION
+  console.warn(
+    `[whatsapp] Live WA Web version lookup failed (${error?.message ?? 'unknown error'}), using ${fallback.join('.')}`,
+  )
+  return fallback
+}
+
+async function attemptConnect(authDir, attempt, { forceVersionRefresh = false } = {}) {
   const { state, saveCreds } = await useMultiFileAuthState(authDir)
-  const client = makeWASocket({ auth: state, logger: baileysLogger })
+  const version = await resolveWaVersion({ forceRefresh: forceVersionRefresh })
+  const client = makeWASocket({ auth: state, logger: baileysLogger, version })
 
   client.ev.on('creds.update', saveCreds)
 
@@ -56,14 +86,19 @@ async function attemptConnect(authDir, attempt) {
         }
 
         if (attempt < MAX_CONNECT_ATTEMPTS) {
+          // 405 = advertised WA Web version rejected; the 6h cache may hold a
+          // revision WhatsApp just retired, so refetch before retrying.
+          const versionRejected = statusCode === 405
           const reason =
             statusCode === DisconnectReason.restartRequired
               ? 'restart required after pairing'
-              : `closed unexpectedly (code ${statusCode ?? 'unknown'})`
+              : versionRejected
+                ? 'rejected our WA Web version (405), refreshing it'
+                : `closed unexpectedly (code ${statusCode ?? 'unknown'})`
           console.log(
             `[whatsapp] Connection ${reason} - reconnecting (attempt ${attempt + 1}/${MAX_CONNECT_ATTEMPTS})...`,
           )
-          attemptConnect(authDir, attempt + 1).then(resolve, reject)
+          attemptConnect(authDir, attempt + 1, { forceVersionRefresh: versionRejected }).then(resolve, reject)
         } else {
           reject(lastDisconnect?.error || new Error('WhatsApp connection failed after multiple attempts'))
         }
